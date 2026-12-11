@@ -17,6 +17,34 @@ mwb list -d /mnt/models                            # inventory of backups
 
 Every command takes `--json` for scripting.
 
+## Web UI
+
+```bash
+mwb ui -d /mnt/models --open        # http://127.0.0.1:8765/
+```
+
+A local single-page UI over the same engine:
+
+- **Discover**: search by task, library or text, sort by downloads, likes or
+  trending. With a VRAM budget set in the top bar, only models that fit are
+  listed, each with the best precision that fits.
+- **Model**: stats, recommendations, weight formats, memory-fit bars against
+  your VRAM, a GGUF quant picker that fills in the include globs, related
+  quantized/finetuned repos, and reported benchmarks. The **Back up** panel
+  previews the exact file list before you start.
+- **Jobs**: backups and verifies run in the background with live progress,
+  speed, ETA and a log, and can be cancelled. A failed or cancelled backup
+  resumes where it stopped.
+- **Backups**: every snapshot under the backup directory, with completeness,
+  license and one-click verify.
+
+The server binds to 127.0.0.1 and writes only under `-d`. API calls need an
+`X-MWB` header, which other websites cannot send without a CORS preflight that
+the server never approves, and the Host header is checked against DNS
+rebinding. `--host 0.0.0.0` exposes the UI on your network, with a warning,
+for headless GPU boxes; anyone who can reach the port can then start
+downloads.
+
 ## Commands
 
 | Command | What it does |
@@ -26,6 +54,7 @@ Every command takes `--json` for scripting.
 | `list` | Lists backups under `-d` with commit, size, completeness and license. |
 | `info <repo>` | Weight formats and sizes, parameter count, estimated memory at BF16/FP8/Q6/Q4/Q3/Q2, GGUF variants, quantized/finetuned/adapter derivatives, license and gating, plus a ready-to-run `mwb backup` line. |
 | `bench <repo>` | Benchmarks from the card's `model-index` metadata and from README markdown tables that mention known benchmarks (MMLU, GPQA, GSM8K, HumanEval, LiveCodeBench, SWE-bench, IFEval, …). These are the authors' reported numbers; `mwb` runs no evals. Exit code 1 if none are found. |
+| `ui` | Starts the local web UI (see below). |
 | `discover` | Popular models for a task (`-t text-generation`, `image-text-to-text`, `feature-extraction`, …), sorted by downloads/likes/trending, optionally keeping only those that fit `--vram` GB, with the best precision that fits. |
 
 ## What gets backed up by default

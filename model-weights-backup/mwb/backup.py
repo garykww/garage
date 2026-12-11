@@ -37,6 +37,10 @@ class BackupError(Exception):
     pass
 
 
+class BackupCancelled(BackupError):
+    pass
+
+
 def repo_dir(dest: Path, repo: str) -> Path:
     return Path(dest) / repo.replace("/", "--")
 
@@ -64,14 +68,14 @@ def file_hashes(path: Path, size: int, progress: Optional[Callable[[int], None]]
     return sha.hexdigest(), git.hexdigest()
 
 
-def check_file(path: Path, rf: RepoFile) -> Optional[str]:
+def check_file(path: Path, rf: RepoFile, progress: Optional[Callable[[int], None]] = None) -> Optional[str]:
     """Return None if ``path`` matches ``rf``, else a reason string."""
     if not path.exists():
         return "missing"
     actual = path.stat().st_size
     if actual != rf.size:
         return f"size {actual} != expected {rf.size}"
-    sha, git = file_hashes(path, rf.size)
+    sha, git = file_hashes(path, rf.size, progress)
     if rf.sha256 and sha != rf.sha256:
         return "sha256 mismatch"
     if not rf.sha256 and rf.git_oid and git != rf.git_oid:
@@ -84,13 +88,19 @@ class Progress:
     total: int
     out: object = field(default_factory=lambda: sys.stderr)
     done: int = 0
+    listener: Optional[object] = None  # has on_progress(done, total) and on_log(msg)
+    cancel: Optional[threading.Event] = None
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _last: float = 0.0
     _start: float = field(default_factory=time.monotonic)
 
     def add(self, n: int) -> None:
+        if self.cancel is not None and self.cancel.is_set():
+            raise BackupCancelled("cancelled")
         with self._lock:
             self.done += n
+            if self.listener is not None:
+                self.listener.on_progress(self.done, self.total)
             now = time.monotonic()
             tty = getattr(self.out, "isatty", lambda: False)()
             if tty and (now - self._last >= 1.0 or self.done >= self.total):
@@ -98,6 +108,8 @@ class Progress:
                 self._render(now)
 
     def log(self, msg: str) -> None:
+        if self.listener is not None:
+            self.listener.on_log(msg.strip())
         with self._lock:
             prefix = "\r\033[K" if getattr(self.out, "isatty", lambda: False)() else ""
             print(f"{prefix}{msg}", file=self.out, flush=True)
@@ -148,6 +160,8 @@ def backup(
     workers: int = 4,
     rehash_existing: bool = False,
     out=None,
+    listener=None,
+    cancel: Optional[threading.Event] = None,
 ) -> BackupResult:
     out = out or sys.stderr
     p = plan(hub, repo, revision, include, exclude, smart)
@@ -179,7 +193,9 @@ def backup(
         f"{len(existing)} already present, {len(todo)} to download ({human_bytes(total)})",
         file=out,
     )
-    prog = Progress(total=total, out=out, done=sum(_part_size(_safe_join(snap, rf.path)) for rf in todo))
+    if listener is not None:
+        listener.on_log(f"{len(selected)} files, {len(existing)} already present, {len(todo)} to download")
+    prog = Progress(total=total, out=out, listener=listener, cancel=cancel, done=sum(_part_size(_safe_join(snap, rf.path)) for rf in todo))
     failed: dict = {}
     done: list = []
     if todo:
@@ -190,6 +206,8 @@ def backup(
                 try:
                     fut.result()
                     done.append(rf)
+                except BackupCancelled:
+                    failed[rf.path] = "cancelled"
                 except Exception as e:  # noqa: BLE001 - record and continue with other files
                     failed[rf.path] = str(e)
                     prog.log(f"FAILED {rf.path}: {e}")
@@ -207,6 +225,8 @@ def _part_size(target: Path) -> int:
 
 
 def _download_one(hub: Hub, repo: str, commit: str, snap: Path, rf: RepoFile, prog: Progress) -> None:
+    if prog.cancel is not None and prog.cancel.is_set():
+        raise BackupCancelled("cancelled")
     target = _safe_join(snap, rf.path)
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(target.name + ".part")
@@ -318,14 +338,15 @@ def resolve_snapshot(path: Path) -> Path:
     raise BackupError(f"{path} is not a snapshot or repo backup directory")
 
 
-def verify(snapshot: Path, out=None) -> dict:
+def verify(snapshot: Path, out=None, listener=None, cancel: Optional[threading.Event] = None) -> dict:
     out = out or sys.stderr
     snap = resolve_snapshot(snapshot)
     m = load_manifest(snap)
     problems = {}
+    prog = Progress(total=sum(d["size"] for d in m["files"]), out=out, listener=listener, cancel=cancel)
     for d in m["files"]:
         rf = RepoFile(path=d["path"], size=d["size"], git_oid=d.get("git_oid", ""), sha256=d.get("sha256", ""))
-        reason = check_file(_safe_join(snap, rf.path), rf)
+        reason = check_file(_safe_join(snap, rf.path), rf, prog.add)
         if reason:
             problems[rf.path] = reason
             print(f"  BAD  {rf.path}: {reason}", file=out)

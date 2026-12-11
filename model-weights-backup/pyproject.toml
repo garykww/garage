@@ -18,5 +18,8 @@ mwb = "mwb.cli:main"
 [tool.setuptools]
 packages = ["mwb"]
 
+[tool.setuptools.package-data]
+mwb = ["static/*.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mwb · model weights backup</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='10' rx='2' fill='%234f6bed'/%3E%3Cpath d='M5 8h6M8 5v6' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #fff; --text: #1b1f24; --muted: #646b76; --line: #e3e6ea; --soft: #f0f2f5;
+  --accent: #4f6bed; --accent-soft: #e8ecfd; --ok: #1a7f4b; --ok-soft: #e3f4ea; --warn: #9a6300; --warn-soft: #fcf1dc;
+  --bad: #c0362c; --bad-soft: #fbe7e5; --radius: 10px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111418; --panel: #191d23; --text: #e6e9ee; --muted: #949ba6; --line: #2a3039; --soft: #20252d;
+    --accent: #7d93ff; --accent-soft: #252c4a; --ok: #4cc38a; --ok-soft: #173326; --warn: #e3a948; --warn-soft: #3a2d14;
+    --bad: #ff7b72; --bad-soft: #3d1d1b; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1180px; margin: 0 auto; padding: 10px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.brand { font-weight: 650; font-size: 15px; display: flex; gap: 8px; align-items: center; }
+.brand small { color: var(--muted); font-weight: 400; }
+nav { display: flex; gap: 2px; }
+nav a { padding: 6px 12px; border-radius: 8px; color: var(--muted); font-weight: 500; }
+nav a.on { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+nav a:hover { text-decoration: none; color: var(--text); }
+.count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; font-size: 11px;
+  background: var(--accent); color: #fff; text-align: center; }
+.spacer { flex: 1; }
+.status { color: var(--muted); font-size: 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; min-width: 0; }
+#status { display: flex; gap: 8px; align-items: center; min-width: 0; }
+#status .mono { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row label.check { padding-bottom: 8px; }
+main { max-width: 1180px; margin: 0 auto; padding: 20px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 16px; }
+.card h2 { margin: 0 0 12px; font-size: 15px; } .card h3 { margin: 16px 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+.grid > .card { margin: 0; }
+.row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+label.check { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: 13px; }
+input, select, textarea { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 7px 10px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+textarea { font-family: var(--mono); font-size: 12px; resize: vertical; min-height: 64px; }
+.grow { flex: 1; min-width: 220px; }
+button { font: inherit; font-weight: 550; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+button:hover { border-color: var(--muted); } button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.danger { color: var(--bad); } button.small { padding: 3px 9px; font-size: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); padding: 6px 8px; white-space: nowrap; }
+td { border-bottom: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tbody tr.click { cursor: pointer; } tbody tr.click:hover { background: var(--soft); }
+.mono { font-family: var(--mono); font-size: 12px; }
+.muted { color: var(--muted); }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 550; background: var(--soft); color: var(--muted); white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); } .pill.acc { background: var(--accent-soft); color: var(--accent); }
+.title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.title h1 { margin: 0; font-size: 20px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 14px; }
+.stat { background: var(--soft); border-radius: 8px; padding: 8px 12px; }
+.stat b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; } .stat span { font-size: 12px; color: var(--muted); }
+ul.tips { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+ul.tips li { padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.membar { position: relative; height: 8px; background: var(--soft); border-radius: 4px; overflow: hidden; min-width: 120px; }
+.membar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--ok); }
+.membar i.no { background: var(--bad); }
+.membar em { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); opacity: .55; }
+.progress { height: 10px; background: var(--soft); border-radius: 5px; overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+.progress.done i { background: var(--ok); } .progress.failed i { background: var(--bad); }
+.job { display: flex; flex-direction: column; gap: 8px; }
+.job + .job { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.jobhead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.jobhead b { font-size: 14px; }
+pre.log { margin: 0; max-height: 180px; overflow: auto; background: var(--soft); padding: 8px 10px; border-radius: 8px; font-size: 11.5px; white-space: pre-wrap; }
+details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); border-radius: 14px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; background: var(--panel); }
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+.empty { color: var(--muted); padding: 28px; text-align: center; }
+.err { background: var(--bad-soft); color: var(--bad); padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; }
+.spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: s .8s linear infinite; vertical-align: -2px; }
+@keyframes s { to { transform: rotate(360deg); } }
+.scroll { overflow-x: auto; }
+.bench-src { margin: 14px 0 6px; font-weight: 600; font-size: 13px; }
+.toast { position: fixed; right: 20px; bottom: 20px; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: .95; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">mwb <small>model weights backup</small></div>
+    <nav id="nav">
+      <a href="#/discover" data-tab="discover">Discover</a>
+      <a href="#/model" data-tab="model">Model</a>
+      <a href="#/backups" data-tab="backups">Backups</a>
+      <a href="#/jobs" data-tab="jobs">Jobs<span id="jobcount"></span></a>
+    </nav>
+    <div class="spacer"></div>
+    <div class="status">
+      <label class="check" title="Memory budget used for fit recommendations">VRAM
+        <input id="vram" type="number" min="0" step="1" placeholder="GB" style="width:74px">GB</label>
+      <span id="status"></span>
+    </div>
+  </div>
+</header>
+<main id="view"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const view = $("#view");
+const state = { status: null, model: null, bench: null, jobs: [], discover: { task: "text-generation", sort: "downloads", rows: null } };
+
+function bytes(n) {
+  if (n == null) return "–";
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+  while (Math.abs(n) >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+  return i ? n.toFixed(n >= 100 ? 0 : 1) + " " + u[i] : n + " B";
+}
+function params(n) {
+  if (!n) return "–";
+  for (const [d, s] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]]) if (n >= d) return (n / d).toFixed(n / d >= 100 ? 0 : 1) + s;
+  return String(n);
+}
+const int = n => (n ?? 0).toLocaleString();
+const vram = () => { const v = parseFloat($("#vram").value); return v > 0 ? v : null; };
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "X-MWB": "1", "Content-Type": "application/json", ...(opts.headers || {}) } });
+  const data = await res.json().catch(() => ({ error: res.statusText }));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+const qs = o => new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== "")).toString();
+const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body) });
+
+function table(cols, rows, opts = {}) {
+  if (!rows.length) return `<div class="empty">${esc(opts.empty || "Nothing here.")}</div>`;
+  const head = cols.map(c => `<th class="${c.num ? "num" : ""}">${esc(c.label)}</th>`).join("");
+  const body = rows.map((r, i) => `<tr ${opts.click ? `class="click" data-i="${i}"` : ""}>` +
+    cols.map(c => `<td class="${c.num ? "num" : ""} ${c.cls || ""}">${c.html ? c.html(r) : esc(c.get ? c.get(r) : r[c.key])}</td>`).join("") + "</tr>").join("");
+  return `<div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+// ------------------------------------------------------------------ router
+function route() {
+  const h = location.hash.replace(/^#\/?/, "");
+  const [tab, ...rest] = h.split("/");
+  const t = tab || "discover";
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === t));
+  if (t === "model") return renderModel(rest.join("/"));
+  if (t === "backups") return renderBackups();
+  if (t === "jobs") return renderJobs();
+  return renderDiscover();
+}
+window.addEventListener("hashchange", route);
+const go = h => { if (location.hash === h) route(); else location.hash = h; };
+
+// ---------------------------------------------------------------- discover
+const TASKS = ["text-generation", "image-text-to-text", "feature-extraction", "sentence-similarity", "text-to-image",
+  "automatic-speech-recognition", "text-to-speech", "image-classification", "object-detection", "translation", "summarization", "text-classification"];
+
+function renderDiscover() {
+  const d = state.discover;
+  view.innerHTML = `
+  <div class="card">
+    <h2>Find models to back up</h2>
+    <form id="dform" class="row">
+      <label>Task<select name="task"><option value="">any</option>${TASKS.map(t => `<option ${t === d.task ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="grow">Search<input name="search" placeholder="e.g. qwen, llama, whisper" value="${esc(d.search || "")}"></label>
+      <label>Library<select name="library">${["", "transformers", "gguf", "mlx", "diffusers", "sentence-transformers", "vllm"].map(l => `<option value="${l}" ${l === (d.library || "") ? "selected" : ""}>${l || "any"}</option>`).join("")}</select></label>
+      <label>Sort<select name="sort">${[["downloads", "Downloads"], ["likes", "Likes"], ["trendingScore", "Trending"], ["lastModified", "Recently updated"]].map(([v, l]) => `<option value="${v}" ${v === d.sort ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <button class="primary">Search</button>
+    </form>
+    <p class="muted" style="margin:10px 0 0">Set <b>VRAM</b> in the top bar to keep only models whose weights fit, with the best precision that fits. Or open a repo directly:
+      <a href="#" id="openrepo">enter a repo id</a>.</p>
+  </div>
+  <div class="card" id="dres">${d.rows ? discoverTable(d.rows) : `<div class="empty"><span class="spin"></span></div>`}</div>`;
+  $("#dform").onsubmit = e => { e.preventDefault(); Object.assign(d, Object.fromEntries(new FormData(e.target))); loadDiscover(); };
+  $("#openrepo").onclick = e => { e.preventDefault(); const r = prompt("Repo id (org/name)"); if (r) go("#/model/" + r.trim()); };
+  if (!d.rows) loadDiscover();
+}
+function discoverTable(rows) {
+  const v = vram();
+  const cols = [
+    { label: "Model", html: r => `<a href="#/model/${esc(r.id)}">${esc(r.id)}</a> ${r.gated ? '<span class="pill warn">gated</span>' : ""}` },
+    { label: "Task", get: r => r.task || "" , cls: "muted" },
+    { label: "Params", num: 1, get: r => params(r.params) },
+    { label: "Weights", num: 1, get: r => bytes(r.weights_bytes) },
+    { label: "Downloads", num: 1, get: r => int(r.downloads) },
+    { label: "Likes", num: 1, get: r => int(r.likes) },
+    { label: "Updated", get: r => r.last_modified, cls: "muted" },
+  ];
+  if (v) cols.push({ label: `Fits ${v} GB as`, html: r => r.fits_as === "unknown" ? '<span class="pill">size unknown</span>' : `<span class="pill ok">${esc(r.fits_as)}</span>` });
+  return table(cols, rows, { click: true, empty: "No models matched." });
+}
+async function loadDiscover() {
+  const d = state.discover, box = $("#dres");
+  if (box) box.innerHTML = `<div class="empty"><span class="spin"></span></div>`;
+  try {
+    d.rows = await api("/api/discover?" + qs({ task: d.task, search: d.search, library: d.library, sort: d.sort, vram: vram(), limit: 30 }));
+    if ($("#dres")) { $("#dres").innerHTML = discoverTable(d.rows); bindRowClicks($("#dres"), d.rows, r => go("#/model/" + r.id)); }
+  } catch (e) { if ($("#dres")) $("#dres").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+function bindRowClicks(root, rows, fn) {
+  root.querySelectorAll("tr.click").forEach(tr => tr.addEventListener("click", ev => { if (ev.target.closest("a,button,input")) return; fn(rows[+tr.dataset.i]); }));
+}
+
+// ------------------------------------------------------------------- model
+async function renderModel(repo) {
+  if (!repo) {
+    view.innerHTML = `<div class="card"><h2>Open a model</h2><form id="oform" class="row">
+      <label class="grow">Repo id<input name="repo" placeholder="org/name, e.g. Qwen/Qwen3-8B" autofocus></label><button class="primary">Open</button></form>
+      ${state.model ? `<p class="muted">Last opened: <a href="#/model/${esc(state.model.repo)}">${esc(state.model.repo)}</a></p>` : ""}</div>`;
+    $("#oform").onsubmit = e => { e.preventDefault(); const r = new FormData(e.target).get("repo").trim(); if (r) go("#/model/" + r); };
+    return;
+  }
+  view.innerHTML = `<div class="card"><div class="empty"><span class="spin"></span> Loading ${esc(repo)}…</div></div>`;
+  let info;
+  try { info = await api("/api/info?" + qs({ repo, vram: vram() })); }
+  catch (e) { view.innerHTML = `<div class="err">${esc(e.message)}</div><a href="#/discover">← back to Discover</a>`; return; }
+  if (!location.hash.startsWith("#/model/" + repo)) return; // navigated away
+  state.model = info;
+  state.bench = null;
+  const v = vram();
+  const gg = info.gguf_variants || [];
+  const recQ = info.recommended_gguf && info.recommended_gguf.quant;
+  const card = `
+  <div class="card">
+    <div class="title"><h1>${esc(info.repo)}</h1>
+      <a class="muted" href="https://huggingface.co/${esc(info.repo)}" target="_blank" rel="noopener noreferrer">huggingface.co ↗</a></div>
+    <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap">
+      ${info.pipeline_tag ? `<span class="pill acc">${esc(info.pipeline_tag)}</span>` : ""}
+      <span class="pill ${["other", "unknown", null, undefined].includes(info.license) ? "warn" : ""}">license: ${esc(info.license || "unknown")}</span>
+      ${info.gated ? `<span class="pill warn">gated (${esc(info.gated)})${state.status && !state.status.token ? " · no token set" : ""}</span>` : ""}
+      <span class="pill mono">${esc((info.commit || "").slice(0, 12))}</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>${params(info.params)}</b><span>parameters</span></div>
+      <div class="stat"><b>${bytes(info.native_weight_bytes)}</b><span>native weights</span></div>
+      <div class="stat"><b>${bytes(info.repo_bytes)}</b><span>whole repo</span></div>
+      <div class="stat"><b>${int(info.downloads)}</b><span>downloads / 30d</span></div>
+      <div class="stat"><b>${int(info.likes)}</b><span>likes</span></div>
+    </div>
+  </div>`;
+  const tips = `<div class="card"><h2>Recommendations</h2>${info.tips.length ? `<ul class="tips">${info.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="muted">Nothing special: the default backup does the right thing.</p>`}</div>`;
+  const maxGb = Math.max(v || 0, ...(info.memory || []).map(e => e.gb * 1.2)) || 1;
+  const mem = info.memory && info.memory.length ? table([
+    { label: "Precision", key: "precision" },
+    { label: "Weights", num: 1, get: e => e.gb.toFixed(1) + " GB" },
+    { label: v ? `vs ${v} GB (incl. 20% KV margin)` : "Relative size", html: e => `<div class="membar" title="${(e.gb * 1.2).toFixed(1)} GB with margin"><i class="${v && !e.fits ? "no" : ""}" style="width:${Math.min(100, e.gb * 1.2 / maxGb * 100)}%"></i>${v ? `<em style="left:${Math.min(99.5, v / maxGb * 100)}%"></em>` : ""}</div>` },
+    ...(v ? [{ label: "Fits", html: e => e.fits ? '<span class="pill ok">yes</span>' : '<span class="pill bad">no</span>' }] : []),
+  ], info.memory) : `<p class="muted">Parameter count is not published for this repo.</p>`;
+  const formats = table([
+    { label: "Format", key: "fmt" }, { label: "Files", num: 1, key: "files" }, { label: "Size", num: 1, get: r => bytes(r.bytes) },
+  ], Object.entries(info.formats).map(([fmt, g]) => ({ fmt, ...g })), { empty: "No recognised weight files." });
+  const ggTable = gg.length ? `<h3>GGUF variants: pick one to back up</h3>` + table([
+    { label: "", html: r => `<input type="radio" name="gq" value="${esc(r.quant)}" ${r.quant === recQ ? "checked" : ""}>` },
+    { label: "Quant", html: r => `${esc(r.quant)} ${r.quant === recQ ? '<span class="pill ok">recommended</span>' : ""}` },
+    { label: "Files", num: 1, get: r => r.files.length },
+    { label: "Size", num: 1, get: r => bytes(r.bytes) },
+    ...(v ? [{ label: "Fits", html: r => r.bytes * 1.2 / 1e9 <= v ? '<span class="pill ok">yes</span>' : '<span class="pill bad">no</span>' }] : []),
+  ], gg) : "";
+  const rel = Object.entries(info.related || {}).map(([kind, items]) => `<div style="margin-bottom:10px"><div class="muted" style="font-size:12px;margin-bottom:4px">${esc(kind.replace("_", " "))}</div><div class="chips">${items.map(it => {
+    const id = typeof it === "string" ? it : it.id;
+    return `<a class="chip" href="#/model/${esc(id)}">${esc(id)}${typeof it === "string" ? "" : ` <span class="muted">· ${int(it.downloads)} ↓</span>`}</a>`;
+  }).join("")}</div></div>`).join("");
+
+  const inc = (info.suggested_include || []).join("\n");
+  view.innerHTML = card + tips + `
+  <div class="grid">
+    <div class="card"><h2>Weight formats</h2>${formats}${ggTable}</div>
+    <div class="card"><h2>Memory estimate</h2>${mem}</div>
+  </div>
+  <div style="height:16px"></div>
+  <div class="card" id="backupcard">
+    <h2>Back up</h2>
+    <div class="row">
+      <label>Revision<input id="b-rev" value="main" style="width:140px"></label>
+      <label>Parallel downloads<input id="b-workers" type="number" min="1" max="16" value="4" style="width:90px"></label>
+      <label class="check"><input type="checkbox" id="b-all"> keep all formats (skip nothing)</label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="grow">Include globs (one per line; empty = smart default)<textarea id="b-inc">${esc(inc)}</textarea></label>
+      <label class="grow">Exclude globs<textarea id="b-exc"></textarea></label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="b-preview">Preview files</button>
+      <button class="primary" id="b-start">Start backup</button>
+      <span class="muted">→ <span class="mono">${esc(state.status ? state.status.dest : "")}</span></span>
+    </div>
+    <div id="b-plan" style="margin-top:12px"></div>
+  </div>
+  ${rel ? `<div class="card"><h2>Related repos</h2>${rel}</div>` : ""}
+  <div class="card"><h2>Reported benchmarks</h2><div id="bench"><div class="empty"><span class="spin"></span></div></div></div>`;
+
+  view.querySelectorAll('input[name="gq"]').forEach(r => r.addEventListener("change", () => {
+    const q = r.value, lines = $("#b-inc").value.split("\n").filter(l => !/\.gguf$/i.test(l.trim()) || /mmproj/i.test(l));
+    $("#b-inc").value = [`*${q}*.gguf`, ...lines.filter(l => l.trim())].join("\n");
+    $("#b-plan").innerHTML = "";
+  }));
+  const body = () => ({
+    repo: info.repo, revision: $("#b-rev").value.trim() || "main", workers: +$("#b-workers").value || 4, all_files: $("#b-all").checked,
+    include: $("#b-inc").value.split("\n").map(s => s.trim()).filter(Boolean), exclude: $("#b-exc").value.split("\n").map(s => s.trim()).filter(Boolean),
+  });
+  $("#b-preview").onclick = async () => {
+    const b = body(); $("#b-plan").innerHTML = `<span class="spin"></span>`;
+    try {
+      const p = await api("/api/plan?" + qs({ repo: b.repo, revision: b.revision, include: b.include.join(","), exclude: b.exclude.join(","), all_files: b.all_files ? "1" : "" }));
+      const tot = p.selected.reduce((a, f) => a + f.size, 0), ex = p.excluded.reduce((a, f) => a + f.size, 0);
+      $("#b-plan").innerHTML = `<p><b>${p.selected.length} files · ${bytes(tot)}</b> <span class="muted">at commit <span class="mono">${esc(p.commit.slice(0, 12))}</span>${p.excluded.length ? ` · ${p.excluded.length} excluded (${bytes(ex)})` : ""}</span></p>` +
+        table([{ label: "File", key: "path", cls: "mono" }, { label: "Size", num: 1, get: f => bytes(f.size) }, { label: "", html: f => f.sha256 ? '<span class="pill">LFS</span>' : "" }], p.selected) +
+        (p.excluded.length ? `<details style="margin-top:8px"><summary>Excluded files</summary>${table([{ label: "File", key: "path", cls: "mono" }, { label: "Size", num: 1, get: f => bytes(f.size) }], p.excluded)}</details>` : "");
+    } catch (e) { $("#b-plan").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  };
+  $("#b-start").onclick = async () => {
+    try { const j = await post("/api/backup", body()); toast(`Started job ${j.id}`); pollJobs(true); go("#/jobs"); }
+    catch (e) { $("#b-plan").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  };
+  loadBench(info.repo);
+}
+
+async function loadBench(repo) {
+  try {
+    const b = await api("/api/bench?" + qs({ repo }));
+    if (!$("#bench") || state.model?.repo !== repo) return;
+    let html = `<p class="muted" style="margin-top:0">Numbers published by the model authors (model-index metadata and README tables). mwb does not re-run them.</p>`;
+    if (b.model_index.length) html += `<div class="bench-src">From model-index metadata</div>` + table([
+      { label: "Dataset", key: "dataset" }, { label: "Metric", key: "metric" },
+      { label: "Value", num: 1, get: r => typeof r.value === "number" ? +r.value.toFixed(4) : r.value },
+      { label: "", html: r => r.verified ? '<span class="pill ok">verified</span>' : "" }, { label: "Source", key: "source", cls: "muted" },
+    ], b.model_index);
+    for (const t of b.readme_tables) {
+      html += `<div class="bench-src">From README${t.heading ? ": " + esc(t.heading) : ""} <span class="muted" style="font-weight:400">· ${t.benchmarks.map(esc).join(", ")}</span></div>`;
+      html += `<div class="scroll"><table><thead><tr>${t.header.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r => `<tr>${t.header.map((_, i) => `<td class="${i && /^[-+]?[\d.]+%?$/.test(r[i] || "") ? "num" : ""}">${esc(r[i] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    }
+    if (!b.model_index.length && !b.readme_tables.length) html = `<div class="empty">No benchmark results published in this repo's model card.</div>`;
+    $("#bench").innerHTML = html;
+  } catch (e) { if ($("#bench")) $("#bench").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
+// ----------------------------------------------------------------- backups
+async function renderBackups() {
+  view.innerHTML = `<div class="card"><h2>Backups <span class="muted" style="font-weight:400">in <span class="mono">${esc(state.status?.dest || "")}</span></span></h2><div id="blist"><div class="empty"><span class="spin"></span></div></div></div>`;
+  try {
+    const rows = await api("/api/backups");
+    const total = rows.reduce((a, r) => a + r.size, 0);
+    $("#blist").innerHTML = (rows.length ? `<p class="muted" style="margin-top:0">${rows.length} snapshot(s), ${bytes(total)}</p>` : "") + table([
+      { label: "Repo", html: r => `<a href="#/model/${esc(r.repo)}">${esc(r.repo)}</a>` },
+      { label: "Revision", key: "revision" }, { label: "Commit", key: "commit", cls: "mono" },
+      { label: "Files", num: 1, key: "files" }, { label: "Size", num: 1, get: r => bytes(r.size) },
+      { label: "Status", html: r => r.complete ? '<span class="pill ok">complete</span>' : '<span class="pill bad">incomplete</span>' },
+      { label: "Backed up (UTC)", get: r => (r.backed_up_at || "").slice(0, 16).replace("T", " "), cls: "muted" },
+      { label: "License", get: r => r.license || "–" },
+      { label: "", html: (r) => `<button class="small" data-verify="${esc(r.path)}">Verify</button> ${r.complete ? "" : `<button class="small" data-resume="${esc(r.repo)}" data-rev="${esc(r.revision)}">Resume</button>`} <button class="small" data-copy="${esc(r.path)}" title="Copy path">Copy path</button>` },
+    ], rows, { empty: "No backups yet. Open a model and start one." });
+    view.querySelectorAll("[data-verify]").forEach(b => b.onclick = async () => {
+      try { const j = await post("/api/verify", { path: b.dataset.verify }); toast(`Verifying (job ${j.id})`); pollJobs(true); go("#/jobs"); } catch (e) { toast(e.message); }
+    });
+    view.querySelectorAll("[data-resume]").forEach(b => b.onclick = () => go("#/model/" + b.dataset.resume));
+    view.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => navigator.clipboard?.writeText(b.dataset.copy).then(() => toast("Path copied")));
+  } catch (e) { $("#blist").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
+// -------------------------------------------------------------------- jobs
+function jobHtml(j) {
+  const pct = j.total ? Math.min(100, j.done / j.total * 100) : (j.state === "done" ? 100 : 0);
+  const eta = j.rate > 0 && j.total > j.done ? Math.round((j.total - j.done) / j.rate) : null;
+  const pill = { running: "acc", queued: "", done: "ok", failed: "bad", cancelled: "warn" }[j.state];
+  const r = j.result;
+  let summary = "";
+  if (r && j.kind === "backup") summary = `${r.downloaded} downloaded · ${r.already_present} already present · ${r.excluded} excluded · ${bytes(r.bytes)} → <span class="mono">${esc(r.snapshot)}</span>`;
+  if (r && j.kind === "verify") summary = `${r.files} files checked${Object.keys(r.problems || {}).length ? "" : ", all hashes match"}`;
+  const failed = r && (r.failed || r.problems) ? Object.entries(r.failed || r.problems) : [];
+  return `<div class="job">
+    <div class="jobhead"><b>${esc(j.title)}</b><span class="pill ${pill}">${esc(j.state)}</span>
+      <span class="muted">${j.total ? `${bytes(j.done)} / ${bytes(j.total)}` : ""}${j.state === "running" && j.rate ? ` · ${bytes(j.rate)}/s` : ""}${eta != null && j.state === "running" ? ` · ~${fmtDur(eta)} left` : ""}</span>
+      <span class="spacer"></span>
+      ${["running", "queued"].includes(j.state) ? `<button class="small danger" data-cancel="${j.id}">Cancel</button>` : ""}
+      ${["failed", "cancelled"].includes(j.state) && j.kind === "backup" ? `<button class="small" data-retry="${j.id}">Resume</button>` : ""}
+    </div>
+    <div class="progress ${j.state === "done" ? "done" : j.state === "failed" ? "failed" : ""}"><i style="width:${pct.toFixed(1)}%"></i></div>
+    ${summary ? `<div class="muted">${summary}</div>` : ""}
+    ${j.error ? `<div class="err" style="margin:0">${esc(j.error)}</div>` : ""}
+    ${failed.length ? `<details><summary>${failed.length} file problem(s)</summary>${table([{ label: "File", key: 0, cls: "mono" }, { label: "Reason", key: 1 }], failed)}</details>` : ""}
+    ${j.log.length ? `<details ${j.state === "running" ? "open" : ""}><summary>Log</summary><pre class="log">${esc(j.log.join("\n"))}</pre></details>` : ""}
+  </div>`;
+}
+const fmtDur = s => s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.round(s % 3600 / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
+function renderJobs() {
+  const open = new Set([...view.querySelectorAll("details[open]")].map(d => d.parentElement?.dataset?.jid));
+  view.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0">Jobs</h2>
+    <button class="small" id="clearjobs">Clear finished</button></div>
+    ${state.jobs.length ? state.jobs.map(j => jobHtml(j).replace('<div class="job">', `<div class="job" data-jid="${j.id}">`)).join("") : `<div class="empty">No jobs yet.</div>`}</div>`;
+  view.querySelectorAll(".job").forEach(el => { if (open.has(el.dataset.jid)) el.querySelectorAll("details").forEach(d => d.open = true); });
+  view.querySelectorAll("[data-cancel]").forEach(b => b.onclick = async () => { await post(`/api/jobs/${b.dataset.cancel}/cancel`, {}); pollJobs(true); });
+  view.querySelectorAll("[data-retry]").forEach(b => b.onclick = async () => {
+    const j = state.jobs.find(x => x.id == b.dataset.retry);
+    try { await post("/api/backup", j.params); pollJobs(true); } catch (e) { toast(e.message); }
+  });
+  $("#clearjobs").onclick = async () => { await post("/api/jobs/clear", {}); pollJobs(true); };
+}
+let pollTimer = null;
+async function pollJobs(now) {
+  clearTimeout(pollTimer);
+  try {
+    state.jobs = await api("/api/jobs");
+    const active = state.jobs.filter(j => ["running", "queued"].includes(j.state)).length;
+    $("#jobcount").innerHTML = active ? `<span class="count">${active}</span>` : "";
+    if (location.hash.startsWith("#/jobs")) {
+      if (document.activeElement?.tagName !== "SUMMARY" && !window.getSelection()?.toString()) renderJobs();
+    }
+    pollTimer = setTimeout(pollJobs, active ? 1000 : 5000);
+  } catch (e) { pollTimer = setTimeout(pollJobs, 5000); }
+}
+
+// -------------------------------------------------------------------- boot
+(async function boot() {
+  const saved = localStorage.getItem("mwb.vram"); if (saved) $("#vram").value = saved;
+  $("#vram").addEventListener("change", () => {
+    localStorage.setItem("mwb.vram", $("#vram").value);
+    state.discover.rows = null; route();
+  });
+  try {
+    state.status = await api("/api/status");
+    $("#status").innerHTML = `<span title="Backup directory: ${esc(state.status.dest)}" class="mono">${esc(state.status.dest)}</span>` +
+      `<span class="pill ${state.status.token ? "ok" : ""}" title="HF_TOKEN is needed for gated repos">${state.status.token ? "token set" : "no token"}</span>`;
+  } catch (e) { $("#status").textContent = "server unreachable"; }
+  route();
+  pollJobs();
+})();
+</script>
+</body>
+</html>

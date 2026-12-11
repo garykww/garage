@@ -112,6 +112,7 @@ class FakeHubState:
         self.truncate_once = set()  # file paths to cut short on first download
         self.ignore_range = False
         self.tree_page_size = 2
+        self.slow = 0.0  # seconds to sleep before serving file bytes
 
 
 def make_handler(state: FakeHubState, cdn_host: str):
@@ -200,6 +201,9 @@ def make_handler(state: FakeHubState, cdn_host: str):
             self._json({"error": "unknown route"}, 404)
 
         def _serve(self, data, fpath):
+            if state.slow:
+                import time
+                time.sleep(state.slow)
             start = 0
             rng = self.headers.get("Range")
             if rng and not state.ignore_range:

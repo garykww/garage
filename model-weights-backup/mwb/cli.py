@@ -181,6 +181,13 @@ def cmd_list(hub: Optional[Hub], a) -> int:
     return 0
 
 
+def cmd_ui(hub: Hub, a) -> int:
+    from .server import serve
+
+    serve(hub, Path(a.dest), host=a.host, port=a.port, open_browser=a.open)
+    return 0
+
+
 # ------------------------------------------------------------------ parser
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mwb", description="Back up model weights from public Hugging Face repos, "
@@ -235,6 +242,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("path", help="snapshot dir, or <dest>/<org>--<name> for the newest snapshot")
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=cmd_verify)
+
+    sp = sub.add_parser("ui", help="start the local web UI")
+    sp.add_argument("-d", "--dest", default="./model-backups", help="backup root directory (default ./model-backups)")
+    sp.add_argument("--host", default="127.0.0.1", help="bind address (default 127.0.0.1)")
+    sp.add_argument("-p", "--port", type=int, default=8765)
+    sp.add_argument("--open", action="store_true", help="open a browser tab")
+    sp.set_defaults(func=cmd_ui)
 
     sp = sub.add_parser("list", help="list backups under a directory")
     sp.add_argument("-d", "--dest", default="./model-backups")
