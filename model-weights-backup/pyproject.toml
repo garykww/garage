@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "model-weights-backup"
+version = "0.1.0"
+description = "Back up model weights from public Hugging Face repos, with recommendations and benchmark summaries"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+mwb = "mwb.cli:main"
+
+[tool.setuptools]
+packages = ["mwb"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
